@@ -1,0 +1,11 @@
+node_modules/
+dist/
+artifacts/
+.claude/
+
+*.tsbuildinfo
+*.log
+
+.env
+.env.*
+!.env.example
