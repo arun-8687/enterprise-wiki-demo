@@ -1,8 +1,36 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, CornerDownLeft } from 'lucide-react';
-import { SEARCH_INDEX } from '../../lib/search-index';
+import { docPages } from '../../content/registry';
 import { useLockBody } from '../../hooks/useLockBody';
+import { sectionForPath } from '../../lib/nav';
+
+const SEARCHABLE_DOCS = docPages.map((doc) => {
+  const section = sectionForPath(doc.path) ?? 'App';
+  return {
+    title: doc.title,
+    path: doc.path,
+    description: doc.description,
+    section,
+    haystack: [doc.title, doc.description, section, doc.path, doc.searchText].filter(Boolean).join(' ').toLowerCase(),
+  };
+});
+
+function scoreDoc(doc: (typeof SEARCHABLE_DOCS)[number], terms: string[]) {
+  const title = doc.title.toLowerCase();
+  const description = doc.description?.toLowerCase() ?? '';
+  const section = doc.section.toLowerCase();
+  const allTermsMatch = terms.every((term) => doc.haystack.includes(term));
+  if (!allTermsMatch) return 0;
+
+  return terms.reduce((score, term) => {
+    if (title.startsWith(term)) return score + 80;
+    if (title.includes(term)) return score + 60;
+    if (section.includes(term)) return score + 45;
+    if (description.includes(term)) return score + 35;
+    return score + 15;
+  }, 0);
+}
 
 export function SearchModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [q, setQ] = useState('');
@@ -22,9 +50,14 @@ export function SearchModal({ open, onClose }: { open: boolean; onClose: () => v
   }, [open, onClose]);
 
   const results = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    if (!term) return SEARCH_INDEX.slice(0, 8);
-    return SEARCH_INDEX.filter((d) => d.title.toLowerCase().includes(term)).slice(0, 8);
+    const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (terms.length === 0) return SEARCHABLE_DOCS.slice(0, 8);
+
+    return SEARCHABLE_DOCS.map((doc) => ({ doc, score: scoreDoc(doc, terms) }))
+      .filter((result) => result.score > 0)
+      .sort((a, b) => b.score - a.score || a.doc.title.localeCompare(b.doc.title))
+      .slice(0, 8)
+      .map((result) => result.doc);
   }, [q]);
 
   if (!open) return null;
@@ -68,11 +101,14 @@ export function SearchModal({ open, onClose }: { open: boolean; onClose: () => v
                 onClick={() => go(d.path)}
                 className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-primary-50 dark:hover:bg-white/5"
               >
-                <span>
-                  <span className="text-ink">{d.title}</span>
-                  {d.section && <span className="ml-2 text-xs text-faint">{d.section}</span>}
+                <span className="min-w-0">
+                  <span className="block truncate text-ink">{d.title}</span>
+                  <span className="mt-0.5 block truncate text-xs text-faint">
+                    {d.section}
+                    {d.description ? ` · ${d.description}` : ''}
+                  </span>
                 </span>
-                <CornerDownLeft size={14} className="text-faint" />
+                <CornerDownLeft size={14} className="ml-3 shrink-0 text-faint" />
               </button>
             </li>
           ))}

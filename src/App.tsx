@@ -14,12 +14,12 @@ export default function App() {
       <Routes>
         <Route element={<DocLayout />}>
           <Route path="/" element={<Navigate to={APP_ROOT} replace />} />
-          {docPages.map(({ path, title, description, Component }) => (
+          {docPages.map(({ path, title, description, markdown, Component }) => (
             <Route
               key={path}
               path={path}
               element={
-                <Doc title={title} description={description}>
+                <Doc title={title} description={description} markdown={markdown}>
                   <Component />
                 </Doc>
               }
